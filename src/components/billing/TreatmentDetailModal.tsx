@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Banknote, CircleCheck, Circle, Pencil, Printer, Receipt, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Banknote, CircleCheck, Circle, FileText, Pencil, Printer, Receipt, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useToast } from '../../context/ToastContext';
@@ -17,6 +17,15 @@ import { Badge } from '../ui/Primitives';
 import { PaymentModal } from './PaymentModal';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { TreatmentEditorModal } from './TreatmentEditorModal';
+import { ComprobanteModal } from './ComprobanteModal';
+import {
+  ESTADOS,
+  FACTURACION_ACTIVA,
+  anularComprobante,
+  comprobanteVigente,
+  comprobantesDePagos,
+  type ComprobanteElectronico,
+} from '../../services/facturacion';
 
 export function TreatmentDetailModal({
   treatmentId,
@@ -44,6 +53,27 @@ export function TreatmentDetailModal({
 
   const canEdit = can(['admin', 'doctor', 'recepcionista']);
   const canCharge = can(['admin', 'recepcionista']);
+
+  // Facturación electrónica (VITE_FACTURACION_ELECTRONICA=1): comprobante de cada abono
+  const [comprobantes, setComprobantes] = useState<Record<string, ComprobanteElectronico>>({});
+  const [comprobantePara, setComprobantePara] = useState<Payment | null>(null);
+  const pagosKey = (t?.payments ?? []).map((p) => p.id).join(',');
+  useEffect(() => {
+    if (!FACTURACION_ACTIVA || !pagosKey) {
+      setComprobantes({});
+      return;
+    }
+    let vivo = true;
+    void comprobantesDePagos(pagosKey.split(',')).then((m) => {
+      if (vivo) setComprobantes(m);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [pagosKey]);
+  const guardarComprobante = useCallback((c: ComprobanteElectronico) => {
+    if (c.payment_id) setComprobantes((m) => ({ ...m, [c.payment_id as string]: c }));
+  }, []);
 
   const refresh = async () => {
     await reload(true);
@@ -76,6 +106,13 @@ export function TreatmentDetailModal({
     if (!toDelete) return;
     setBusy(true);
     try {
+      // Si el abono tiene boleta/factura vigente, primero se pide la baja ante SUNAT
+      // (la base de datos no deja borrar un pago con comprobante vigente).
+      const comp = comprobantes[toDelete.id];
+      if (comprobanteVigente(comp)) {
+        const nuevo = await anularComprobante(toDelete.id, 'Anulación del pago');
+        if (nuevo) guardarComprobante(nuevo);
+      }
       await deletePayment(toDelete.id);
       toast.success('Pago anulado');
       setToDelete(null);
@@ -206,6 +243,26 @@ export function TreatmentDetailModal({
                           {docNumber('R', p.number)} · {PAYMENT_METHODS[p.method]} · {fmtDateTime(p.paid_at)}
                         </p>
                       </div>
+                      {FACTURACION_ACTIVA && (comprobantes[p.id] || canCharge) && (
+                        <button
+                          type="button"
+                          onClick={() => setComprobantePara(p)}
+                          className={cn(
+                            'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset',
+                            comprobantes[p.id]
+                              ? {
+                                  teal: 'bg-teal-50 text-teal-700 ring-teal-200',
+                                  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
+                                  rose: 'bg-rose-50 text-rose-700 ring-rose-200',
+                                }[ESTADOS[comprobantes[p.id].estado]?.tone as 'teal' | 'amber' | 'rose'] ?? 'bg-slate-100 text-slate-600 ring-slate-200'
+                              : 'bg-sky-50 text-sky-700 ring-sky-200 hover:bg-sky-100',
+                          )}
+                          title={comprobantes[p.id] ? ESTADOS[comprobantes[p.id].estado]?.label : 'Emitir boleta o factura'}
+                        >
+                          <FileText className="h-3 w-3" />
+                          {comprobantes[p.id] ? comprobantes[p.id].numero : 'Boleta/Factura'}
+                        </button>
+                      )}
                       <Button size="icon-sm" variant="ghost" onClick={() => setPrint({ kind: 'receipt', payment: p })} aria-label="Imprimir recibo">
                         <Printer />
                       </Button>
@@ -233,15 +290,36 @@ export function TreatmentDetailModal({
         treatment={t}
         onSaved={async (p) => {
           await refresh();
-          setPrint({ kind: 'receipt', payment: p });
+          // Con facturación electrónica se ofrece primero la boleta/factura; si no, el recibo de siempre
+          if (FACTURACION_ACTIVA) setComprobantePara(p);
+          else setPrint({ kind: 'receipt', payment: p });
         }}
       />
-      <TreatmentEditorModal open={editOpen} onClose={() => setEditOpen(false)} treatment={t} onSaved={() => void refresh()} />
+      {FACTURACION_ACTIVA && (
+        <ComprobanteModal
+          payment={comprobantePara}
+          comprobante={comprobantePara ? (comprobantes[comprobantePara.id] ?? null) : null}
+          phone={t?.patient?.phone}
+          canAnular={can(['admin'])}
+          onClose={() => setComprobantePara(null)}
+          onChanged={guardarComprobante}
+          onSinComprobante={() => {
+            const p = comprobantePara;
+            setComprobantePara(null);
+            if (p) setPrint({ kind: 'receipt', payment: p });
+          }}
+        />
+      )}
+            <TreatmentEditorModal open={editOpen} onClose={() => setEditOpen(false)} treatment={t} onSaved={() => void refresh()} />
       <PrintPreviewModal open={!!print} onClose={() => setPrint(null)} kind={print?.kind ?? 'budget'} treatment={t} payment={print?.payment} />
       <ConfirmDialog
         open={!!toDelete}
         title="Anular pago"
-        message={`Se eliminará el abono ${toDelete ? docNumber('R', toDelete.number) : ''} por ${money(toDelete?.amount, cur)} y se recalculará el saldo.`}
+        message={`Se eliminará el abono ${toDelete ? docNumber('R', toDelete.number) : ''} por ${money(toDelete?.amount, cur)} y se recalculará el saldo.${
+          toDelete && comprobanteVigente(comprobantes[toDelete.id])
+            ? ` También se anulará ante SUNAT ${comprobantes[toDelete.id].tipo_doc === '01' ? 'la factura' : 'la boleta'} ${comprobantes[toDelete.id].numero}.`
+            : ''
+        }`}
         confirmLabel="Anular pago"
         danger
         loading={busy}
