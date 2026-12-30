@@ -1,11 +1,16 @@
 import { MessageCircle, Printer } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
+import { usePrintFormat } from '../../hooks/usePrintFormat';
 import type { Payment, Treatment } from '../../types';
 import { PAYMENT_METHODS } from '../../utils/constants';
-import { docNumber, money, waLink } from '../../utils/format';
+import { cn, docNumber, money, waLink } from '../../utils/format';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
-import { PrintDocument, PrintPortal, type PrintKind } from './PrintDocument';
+import { PrintFormatSwitch } from '../ui/PrintFormatSwitch';
+import { PrintHost } from '../ui/PrintHost';
+import { TicketPageStyle } from '../ui/Ticket';
+import { PrintDocument, type PrintKind } from './PrintDocument';
+import { TicketDocument } from './TicketDocument';
 
 export function PrintPreviewModal({
   open,
@@ -21,7 +26,10 @@ export function PrintPreviewModal({
   payment?: Payment | null;
 }) {
   const { config } = useSettings();
+  const [format, setFormat] = usePrintFormat('billing', 'ticket');
   if (!open || !treatment) return null;
+  const ticket = format === 'ticket';
+  const Doc = ticket ? TicketDocument : PrintDocument;
   const cur = config?.currency ?? 'PEN';
   const business = config?.business_name ?? 'el consultorio';
 
@@ -41,7 +49,7 @@ export function PrintPreviewModal({
       onClose={onClose}
       size="xl"
       title={kind === 'budget' ? 'Vista previa del presupuesto' : 'Vista previa del recibo'}
-      subtitle="Usa “Imprimir / PDF” y elige “Guardar como PDF” para exportar"
+      subtitle={ticket ? 'Elige tu tiquetera, con escala al 100 %' : 'Usa “Imprimir / PDF” y elige “Guardar como PDF” para exportar'}
       bodyClassName="bg-slate-100 p-3 sm:p-6"
       footer={
         <>
@@ -56,15 +64,19 @@ export function PrintPreviewModal({
             Cerrar
           </Button>
           <Button icon={<Printer />} onClick={() => window.print()}>
-            Imprimir / PDF
+            {ticket ? 'Imprimir ticket' : 'Imprimir / PDF'}
           </Button>
         </>
       }
     >
-      <div className="overflow-hidden rounded-lg shadow-md ring-1 ring-slate-200">
-        <PrintDocument kind={kind} config={config} treatment={treatment} payment={payment} />
+      <PrintFormatSwitch value={format} onChange={setFormat} />
+      <div className={cn('overflow-hidden rounded-lg bg-white shadow-md ring-1 ring-slate-200', ticket && 'mx-auto max-w-[80mm] py-4')}>
+        <Doc kind={kind} config={config} treatment={treatment} payment={payment} />
       </div>
-      <PrintPortal kind={kind} config={config} treatment={treatment} payment={payment} />
+      <PrintHost>
+        {ticket && <TicketPageStyle />}
+        <Doc kind={kind} config={config} treatment={treatment} payment={payment} />
+      </PrintHost>
     </Modal>
   );
 }

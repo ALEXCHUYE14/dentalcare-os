@@ -9,14 +9,18 @@ import { createDocument, deleteDocument, listDocuments } from '../../services/do
 import type { ClinicalDocument, DocumentKind, Patient, PrescriptionItem } from '../../types';
 import { DOC_KINDS } from '../../utils/constants';
 import { DOC_TEMPLATES, type TemplateContext } from '../../utils/documentTemplates';
-import { docNumber, fmtDate, fmtDateTime, fullName } from '../../utils/format';
+import { cn, docNumber, fmtDate, fmtDateTime, fullName } from '../../utils/format';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, EmptyState, ErrorBox, LoadingBlock } from '../ui/Feedback';
 import { Field, Input, Select, Textarea } from '../ui/Field';
 import { Modal } from '../ui/Modal';
 import { Badge, Card, CardHeader } from '../ui/Primitives';
+import { PrintFormatSwitch } from '../ui/PrintFormatSwitch';
 import { PrintHost } from '../ui/PrintHost';
+import { TicketPageStyle } from '../ui/Ticket';
+import { usePrintFormat } from '../../hooks/usePrintFormat';
 import { ClinicalDocumentPrint } from './ClinicalDocumentPrint';
+import { ClinicalTicket } from './ClinicalTicket';
 
 const emptyItem = (): PrescriptionItem => ({ drug: '', dose: '', frequency: '', duration: '', notes: '' });
 
@@ -214,14 +218,19 @@ function DocumentPreviewModal({
   onDelete?: () => void;
 }) {
   const { config } = useSettings();
+  const [format, setFormat] = usePrintFormat('clinical', 'a4');
   if (!doc) return null;
+  // El consentimiento lleva firma y huella del paciente: siempre en hoja A4
+  const allowTicket = doc.kind !== 'consentimiento';
+  const ticket = allowTicket && format === 'ticket';
+  const Doc = ticket ? ClinicalTicket : ClinicalDocumentPrint;
   return (
     <Modal
       open
       onClose={onClose}
       size="xl"
       title={`${DOC_KINDS[doc.kind].label} ${docNumber(DOC_KINDS[doc.kind].prefix, doc.number)}`}
-      subtitle="Usa “Imprimir / PDF” y elige “Guardar como PDF” para exportar"
+      subtitle={ticket ? 'Elige tu tiquetera, con escala al 100 %' : 'Usa “Imprimir / PDF” y elige “Guardar como PDF” para exportar'}
       bodyClassName="bg-slate-100 p-3 sm:p-6"
       footer={
         <>
@@ -234,16 +243,18 @@ function DocumentPreviewModal({
             Cerrar
           </Button>
           <Button icon={<Printer />} onClick={() => window.print()}>
-            Imprimir / PDF
+            {ticket ? 'Imprimir ticket' : 'Imprimir / PDF'}
           </Button>
         </>
       }
     >
-      <div className="overflow-hidden rounded-lg shadow-md ring-1 ring-slate-200">
-        <ClinicalDocumentPrint doc={doc} patient={patient} config={config} />
+      {allowTicket && <PrintFormatSwitch value={format} onChange={setFormat} />}
+      <div className={cn('overflow-hidden rounded-lg bg-white shadow-md ring-1 ring-slate-200', ticket && 'mx-auto max-w-[80mm] py-4')}>
+        <Doc doc={doc} patient={patient} config={config} />
       </div>
       <PrintHost>
-        <ClinicalDocumentPrint doc={doc} patient={patient} config={config} />
+        {ticket && <TicketPageStyle />}
+        <Doc doc={doc} patient={patient} config={config} />
       </PrintHost>
     </Modal>
   );

@@ -53,3 +53,29 @@ body {
   .print-root { display: block !important; }
   .print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Ticket térmico de 80 mm (72 mm imprimibles) ---------- */
+.ticket {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72mm;
+  margin: 0 auto;
+  padding: 0 1.5mm;
+  background: #fff;
+  color: #000;
+  font: 400 14px/1.35 Arial, Helvetica, sans-serif;
+  overflow-wrap: anywhere;
+}
+.ticket > * + * { margin-top: 2mm; border-top: 1.5px solid #000; padding-top: 2mm; }
+.ticket b { font-weight: 700; }
+.ticket-center { text-align: center; }
+.ticket-pre { white-space: pre-line; }
+.ticket-lg { font-size: 17px; font-weight: 700; }
+.ticket-xl { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.ticket-row { display: flex; justify-content: space-between; gap: 2mm; }
+.ticket-row > :last-child { flex-shrink: 0; white-space: nowrap; font-weight: 700; }
+.ticket-item { break-inside: avoid; }
+.ticket-item + .ticket-item { margin-top: 1.5mm; }
+.ticket-logo { display: block; max-width: 40mm; max-height: 20mm; margin: 0 auto 1mm; object-fit: contain; }
+.ticket-qr { display: block; width: 44mm; height: 44mm; margin: 1mm auto; object-fit: contain; }
+.ticket > .ticket-sign { margin-top: 20mm; break-inside: avoid; }

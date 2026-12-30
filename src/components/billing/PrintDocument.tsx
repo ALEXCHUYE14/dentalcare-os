@@ -1,31 +1,33 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { Payment, TenantConfig, Treatment } from '../../types';
 import { PAYMENT_METHODS, TREATMENT_STATUS } from '../../utils/constants';
 import { docNumber, fmtDate, fmtDateTime, fullName, money } from '../../utils/format';
 
 export type PrintKind = 'budget' | 'receipt';
 
-/** Documento imprimible (A4) de presupuesto o recibo, con QR de pago dinámico. */
-export function PrintDocument({
-  kind,
-  config,
-  treatment,
-  payment,
-}: {
+export interface PrintDocumentProps {
   kind: PrintKind;
   config: TenantConfig | null;
   treatment: Treatment;
   payment?: Payment | null;
-}) {
-  const cur = config?.currency ?? 'PEN';
-  const items = treatment.items ?? [];
+}
+
+/** Título, número y saldos comunes a la hoja A4 y al ticket. */
+export function printTotals({ kind, config, treatment, payment }: PrintDocumentProps) {
   const payments = [...(treatment.payments ?? [])].sort((a, b) => a.number - b.number);
   const paidUntil = payment ? payments.filter((p) => p.number <= payment.number).reduce((s, p) => s + Number(p.amount), 0) : Number(treatment.paid);
   const balanceAfter = Math.max(Number(treatment.total) - paidUntil, 0);
   const title = kind === 'budget' ? 'PRESUPUESTO' : 'RECIBO DE PAGO';
   const number = kind === 'budget' ? docNumber('P', treatment.number) : docNumber('R', payment?.number ?? 0);
   const showQr = !!config?.payment_qr_url && (kind === 'budget' || balanceAfter > 0);
+  return { paidUntil, balanceAfter, title, number, showQr };
+}
+
+/** Documento imprimible (A4) de presupuesto o recibo, con QR de pago dinámico. */
+export function PrintDocument(props: PrintDocumentProps) {
+  const { kind, config, treatment, payment } = props;
+  const cur = config?.currency ?? 'PEN';
+  const items = treatment.items ?? [];
+  const { paidUntil, balanceAfter, number, title, showQr } = printTotals(props);
 
   return (
     <div className="mx-auto w-full max-w-[794px] bg-white p-8 font-sans text-[12px] leading-relaxed text-slate-800 sm:p-10">
@@ -176,19 +178,4 @@ export function PrintDocument({
       </p>
     </div>
   );
-}
-
-/** Monta el documento en la raíz de impresión (fuera del árbol de la app) mientras está abierto. */
-export function PrintPortal(props: Parameters<typeof PrintDocument>[0]) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const el = document.createElement('div');
-    el.className = 'print-root';
-    document.body.appendChild(el);
-    setHost(el);
-    return () => {
-      document.body.removeChild(el);
-    };
-  }, []);
-  return host ? createPortal(<PrintDocument {...props} />, host) : null;
 }
