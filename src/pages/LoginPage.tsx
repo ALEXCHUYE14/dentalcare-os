@@ -76,7 +76,7 @@ export default function LoginPage() {
       if (mode === 'login') await signIn(email, password);
       else if (mode === 'register') {
         if (name.trim().length < 3) throw new Error('Ingresa tu nombre completo.');
-        if (password.length < 6) throw new Error('La contraseña debe tener al menos 6 caracteres.');
+        if (password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
         const { needsConfirmation } = await signUp(name, email, password);
         if (needsConfirmation) {
           setNotice('Te enviamos un correo de confirmación. Confírmalo y luego inicia sesión.');
@@ -261,9 +261,9 @@ export default function LoginPage() {
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="go"
-                  placeholder={mode === 'register' ? 'Mínimo 6 caracteres' : '••••••••'}
+                  placeholder={mode === 'register' ? 'Mínimo 8 caracteres' : '••••••••'}
                   required
-                  minLength={6}
+                  minLength={mode === 'register' ? 8 : undefined}
                 />
               </AuthField>
             )}

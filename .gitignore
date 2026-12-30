@@ -1,7 +1,11 @@
 node_modules
 dist
 .env
-.env.local
+.env.*
+!.env.example
+!.env.respaldo.example
+respaldos/
+dentalcare-datos-*.json
 .vercel
 *.log
 .DS_Store

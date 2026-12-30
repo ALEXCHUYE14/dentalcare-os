@@ -3,6 +3,13 @@
 CRM y sistema de gestión integral para consultorios odontológicos.
 React 19 + Vite + TypeScript + Tailwind CSS v4 + Supabase (PostgreSQL, Auth, Storage, Realtime).
 
+## Documentación
+
+- [Manual de usuario](docs/MANUAL-USUARIO.md): para el personal de la clínica
+- [Respaldo y restauración](docs/RESPALDO.md)
+- [Entrega y traspaso de accesos](docs/ENTREGA.md)
+- [Facturación electrónica SUNAT](FACTURACION-ELECTRONICA.md) (opcional)
+
 ## Módulos
 
 | Módulo | Qué incluye |
@@ -18,8 +25,8 @@ React 19 + Vite + TypeScript + Tailwind CSS v4 + Supabase (PostgreSQL, Auth, Sto
 | **Radiografías y archivos** | Radiografías, fotografías clínicas, PDFs de laboratorio por paciente en un bucket **privado**; se abren con enlaces firmados de 5 minutos. Las imágenes grandes se optimizan en el navegador antes de subir. |
 | **Odontograma** | Notación FDI, dentición permanente / temporal / mixta, 5 superficies por pieza, herramientas: caries, obturación, sellante, endodoncia, corona, tratamiento pendiente, extracción indicada, implante, ausente. Estados *Sano / En tratamiento / Realizado*. Sincronizado en tiempo real entre equipos. |
 | **Agenda** | Vistas diaria (columna por sillón), semanal y mensual; colores por estado; filtros por doctor, sillón y tratamiento; clic en un horario para agendar; bloqueo de choques de horario por sillón y por doctor (a nivel de base de datos); recordatorio por WhatsApp. |
-| **Facturación** | Presupuestos por plan de tratamiento con detalle por pieza y catálogo de procedimientos, descuentos, abonos parciales, saldos automáticos, recibos y presupuestos imprimibles/PDF con QR de pago y envío por WhatsApp. |
-| **Configuración** | Identidad del negocio (nombre, RUC, dirección, teléfonos, moneda), logotipo, QR de cobro (Yape/Plin/banco) y datos bancarios, horario y sillones, catálogo de procedimientos, **alta de usuarios con rol**, restablecimiento de contraseñas, **auditoría** (quién creó/modificó/eliminó qué), perfil propio y cambio de contraseña. |
+| **Facturación** | Presupuestos por plan de tratamiento con detalle por pieza y catálogo de procedimientos, descuentos, abonos parciales, saldos automáticos, recibos y presupuestos imprimibles (ticket de 80 mm o A4/PDF) con QR de pago y envío por WhatsApp. |
+| **Configuración** | Identidad del negocio (nombre, RUC, dirección, teléfonos, moneda), logotipo, QR de cobro (Yape/Plin/banco) y datos bancarios, horario y sillones, catálogo de procedimientos, **alta de usuarios con rol**, restablecimiento de contraseñas, **auditoría** (quién creó/modificó/eliminó qué), **respaldo** de los datos, perfil propio y cambio de contraseña. |
 
 **Roles:** Administrador (todo) · Doctor (clínica, odontograma, recetas, presupuestos) · Recepcionista (agenda, pacientes, caja; no ve notas ni documentos clínicos) · Asistente (agenda, consulta clínica y carga de radiografías).
 
@@ -62,7 +69,7 @@ El micrófono requiere `https` (o `localhost`). El audio no se guarda en el sist
 
 ### 2. Local
 ```bash
-cp .env.example .env      # completa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
+cp .env.example .env.local      # completa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
 npm install
 npm run dev
 ```
@@ -84,6 +91,9 @@ npm run dev
 ```
 supabase/schema.sql        Tablas, enums, triggers, RPC, RLS, storage y realtime
 supabase/migrations/       Cambios incrementales (002: documentos clínicos, archivos, N° COP, índices)
+supabase/scripts/          Limpieza de datos de prueba (solo antes de empezar con pacientes reales)
+scripts/                   Respaldo completo y restauración (npm run respaldo / npm run restaurar)
+docs/                      Manual de usuario, respaldo y entrega
 supabase/functions/        Edge Functions: admin-users, emitir-comprobante, dictado-odontograma (voz a hallazgos)
 src/
   components/
@@ -124,7 +134,7 @@ El sistema está pensado para mantenerse holgadamente dentro del plan gratuito e
 | La renovación del token (cada hora) no vuelve a descargar perfil ni configuración | Menos peticiones y menos logs |
 | Roles sin permiso no consultan notas, documentos ni presupuestos | Sin peticiones rechazadas por RLS en los logs |
 | Logo y QR reducidos a ≤512/800 px al subir, caché de 1 año (nombre único por versión) y borrado del archivo reemplazado | Menos *cached egress*: el navegador no los vuelve a pedir |
-| Radiografías en bucket privado, sin miniaturas; se descargan solo al abrirlas. Imágenes >1,5 MB re-codificadas a ≤3000 px | El egress de archivos solo ocurre cuando alguien mira el archivo |
+| Radiografías en bucket privado; la galería usa miniaturas ligeras y el original se descarga solo al abrirlo. Imágenes >1,5 MB re-codificadas a ≤3000 px | El egress de archivos solo ocurre cuando alguien mira el archivo |
 | Auditoría: el detalle (`old_data`/`new_data`) se descarga solo al expandir una fila | Listado liviano |
 
 Recomendaciones en el panel de Supabase:

@@ -5,6 +5,7 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  DatabaseBackup,
   ImageUp,
   KeyRound,
   ListChecks,
@@ -21,6 +22,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { BackupTab } from '../components/settings/BackupTab';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog, EmptyState, ErrorBox, LoadingBlock } from '../components/ui/Feedback';
 import { Field, Input, Select, Switch, Textarea } from '../components/ui/Field';
@@ -50,7 +52,7 @@ import type { AppRole, AuditEntry, Procedure, Profile, TenantConfig } from '../t
 import { AGENDA_COLORS, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLE_TONE } from '../utils/constants';
 import { cn, fmtDate, fmtDateTime, money } from '../utils/format';
 
-type Tab = 'perfil' | 'negocio' | 'marca' | 'agenda' | 'procedimientos' | 'usuarios' | 'auditoria';
+type Tab = 'perfil' | 'negocio' | 'marca' | 'agenda' | 'procedimientos' | 'usuarios' | 'auditoria' | 'respaldo';
 
 function SaveBar({ dirty, saving, onSave, onReset }: { dirty: boolean; saving: boolean; onSave: () => void; onReset: () => void }) {
   return (
@@ -1215,6 +1217,7 @@ export default function SettingsPage() {
           { id: 'procedimientos', label: 'Procedimientos', icon: <ListChecks /> },
           { id: 'usuarios', label: 'Usuarios y roles', icon: <Shield /> },
           { id: 'auditoria', label: 'Auditoría', icon: <ScrollText /> },
+          { id: 'respaldo', label: 'Respaldo', icon: <DatabaseBackup /> },
         ] as const)
       : []),
     { id: 'perfil', label: 'Mi perfil', icon: <User /> },
@@ -1231,6 +1234,7 @@ export default function SettingsPage() {
         {tab === 'procedimientos' && isAdmin && <ProceduresTab />}
         {tab === 'usuarios' && isAdmin && <UsersTab />}
         {tab === 'auditoria' && isAdmin && <AuditTab />}
+        {tab === 'respaldo' && isAdmin && <BackupTab />}
         {tab === 'perfil' && (
           <div className="space-y-4">
             <ProfileTab />
