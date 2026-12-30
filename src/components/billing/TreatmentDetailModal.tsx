@@ -99,7 +99,9 @@ export function TreatmentDetailModal({
     } catch (e) {
       toast.error(errorMessage(e));
       void reload(true);
+      return;
     }
+    void reload(true); // trae la fecha que registró la base
   };
 
   const removePayment = async () => {
@@ -205,7 +207,7 @@ export function TreatmentDetailModal({
                   <li key={it.id} className="flex items-center gap-3 px-3 py-2.5">
                     <button
                       type="button"
-                      disabled={!canEdit || !it.id}
+                      disabled={!canEdit || !it.id || t.status === 'anulado'}
                       onClick={() => it.id && void toggleDone(it.id, !it.done)}
                       className={cn('shrink-0', it.done ? 'text-teal-600' : 'text-slate-300 hover:text-slate-500')}
                       aria-label={it.done ? 'Marcar pendiente' : 'Marcar realizado'}
@@ -217,6 +219,7 @@ export function TreatmentDetailModal({
                       <p className="text-xs text-slate-500">
                         {it.tooth_number ? `Pieza ${it.tooth_number} · ` : ''}
                         {it.quantity} × {money(it.unit_price, cur)}
+                        {it.done && it.done_at ? ` · realizado el ${fmtDate(it.done_at)}` : ''}
                       </p>
                     </div>
                     <p className="text-sm font-medium tabular-nums">{money(it.quantity * Number(it.unit_price), cur)}</p>
@@ -310,7 +313,7 @@ export function TreatmentDetailModal({
           }}
         />
       )}
-            <TreatmentEditorModal open={editOpen} onClose={() => setEditOpen(false)} treatment={t} onSaved={() => void refresh()} />
+      <TreatmentEditorModal open={editOpen} onClose={() => setEditOpen(false)} treatment={t} onSaved={() => void refresh()} />
       <PrintPreviewModal open={!!print} onClose={() => setPrint(null)} kind={print?.kind ?? 'budget'} treatment={t} payment={print?.payment} />
       <ConfirmDialog
         open={!!toDelete}

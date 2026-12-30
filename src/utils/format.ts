@@ -24,7 +24,9 @@ export function fmtDate(
   opts: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' },
 ): string {
   if (!d) return '—';
-  return new Intl.DateTimeFormat(LOCALE, opts).format(toDate(d));
+  const date = toDate(d);
+  if (Number.isNaN(date.getTime())) return '—'; // fecha a medio escribir en un filtro
+  return new Intl.DateTimeFormat(LOCALE, opts).format(date);
 }
 
 export function fmtTime(d: string | Date): string {

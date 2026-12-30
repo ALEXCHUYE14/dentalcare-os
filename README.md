@@ -28,7 +28,7 @@ React 19 + Vite + TypeScript + Tailwind CSS v4 + Supabase (PostgreSQL, Auth, Sto
 ### 1. Supabase
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. Abre **SQL Editor → New query**, pega el contenido de `supabase/schema.sql` y ejecútalo completo.
-3. En otra query, ejecuta `supabase/migrations/002_documentos_archivos.sql` (documentos clínicos, archivos, N° COP e índices). Es idempotente: si ya tienes la base en producción, **solo ejecuta este archivo**. Luego ejecuta, en orden, `supabase/migrations/003_seguimiento_reportes.sql` (Seguimiento y Reportes) y `supabase/migrations/004_caja_laboratorio_inventario.sql` (caja, gastos, laboratorio, inventario y gastos en Reportes).
+3. En otra query, ejecuta `supabase/migrations/002_documentos_archivos.sql` (documentos clínicos, archivos, N° COP e índices). Es idempotente: si ya tienes la base en producción, **ejecuta solo las migraciones que falten**. Luego ejecuta, en orden, `supabase/migrations/003_seguimiento_reportes.sql` (Seguimiento y Reportes) y `supabase/migrations/004_caja_laboratorio_inventario.sql` (caja, gastos, laboratorio, inventario y gastos en Reportes), `supabase/migrations/005_facturacion_electronica.sql` (comprobantes SUNAT) y `supabase/migrations/006_historial_integridad_seguridad.sql` (historial de tratamientos, guardado atómico de presupuestos y permisos). **Aplica la 006 antes de publicar la web**: los presupuestos se guardan con una función que crea esa migración.
 4. En **Authentication → Providers → Email** decide si exiges confirmación de correo (para pruebas puedes desactivarla).
 5. En **Project Settings → API** copia la *Project URL* y la *anon public key*.
 

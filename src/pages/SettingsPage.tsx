@@ -204,7 +204,7 @@ function ImageUploader({
             {url ? 'Reemplazar' : 'Subir imagen'}
           </Button>
           {url && (
-            <Button size="sm" variant="ghost" icon={<X />} disabled={busy} onClick={() => void onChange(null)}>
+            <Button size="sm" variant="ghost" icon={<X />} disabled={busy} onClick={() => void onChange(null).catch(() => undefined)}>
               Quitar
             </Button>
           )}
@@ -384,14 +384,17 @@ function ProceduresTab() {
   const { config } = useSettings();
   const cur = config?.currency ?? 'PEN';
   const { data, loading, error, reload } = useAsync(() => listProcedures(true), []);
-  const [draft, setDraft] = useState<{ id?: string; name: string; category: string; price: string } | null>(null);
+  const [draft, setDraft] = useState<{ id?: string; name: string; category: string; price: string; active?: boolean } | null>(null);
+  const [toDelete, setToDelete] = useState<Procedure | null>(null);
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (!draft?.name.trim()) return toast.error('Ingresa el nombre del procedimiento.');
+    const price = Number(draft.price.trim().replace(',', '.'));
+    if (!Number.isFinite(price)) return toast.error('Revisa el precio base.');
     setSaving(true);
     try {
-      await saveProcedure({ id: draft.id, name: draft.name, category: draft.category, default_price: Number(draft.price.replace(',', '.')) || 0 });
+      await saveProcedure({ id: draft.id, name: draft.name, category: draft.category, default_price: price, active: draft.active });
       setDraft(null);
       await reload(true);
       void invalidateCatalogs();
@@ -471,20 +474,32 @@ function ProceduresTab() {
               <button
                 type="button"
                 className="min-w-0 flex-1 text-left"
-                onClick={() => setDraft({ id: p.id, name: p.name, category: p.category ?? '', price: String(p.default_price) })}
+                onClick={() => setDraft({ id: p.id, name: p.name, category: p.category ?? '', price: String(p.default_price), active: p.active })}
               >
                 <p className={cn('truncate text-sm font-medium', !p.active && 'text-slate-400 line-through')}>{p.name}</p>
                 <p className="text-xs text-slate-500">{p.category || 'Sin categoría'}</p>
               </button>
               <span className="text-sm tabular-nums">{money(p.default_price, cur)}</span>
               <Switch checked={p.active} onChange={() => void toggle(p)} label="Activo" />
-              <Button size="icon-sm" variant="ghost" className="text-slate-400 hover:text-rose-600" onClick={() => void remove(p)} aria-label="Eliminar">
+              <Button size="icon-sm" variant="ghost" className="text-slate-400 hover:text-rose-600" onClick={() => setToDelete(p)} aria-label="Eliminar">
                 <Trash2 />
               </Button>
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={!!toDelete}
+        title="Eliminar procedimiento"
+        message={`“${toDelete?.name ?? ''}” saldrá del catálogo. Los presupuestos que ya lo usan no cambian. Si solo quieres ocultarlo, desactívalo.`}
+        danger
+        confirmLabel="Eliminar"
+        onClose={() => setToDelete(null)}
+        onConfirm={async () => {
+          if (toDelete) await remove(toDelete);
+          setToDelete(null);
+        }}
+      />
     </Card>
   );
 }
@@ -943,6 +958,7 @@ const AUDIT_TABLES: Record<string, string> = {
   clinical_documents: 'Documentos clínicos',
   patient_files: 'Archivos',
   treatments: 'Presupuestos',
+  treatment_items: 'Procedimientos de presupuestos',
   payments: 'Pagos',
   expenses: 'Gastos',
   cash_sessions: 'Caja',

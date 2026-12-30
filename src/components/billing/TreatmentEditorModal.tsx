@@ -103,7 +103,8 @@ export function TreatmentEditorModal({
     if (!clean.length) return toast.error('Agrega al menos un procedimiento.');
     const badTooth = clean.find((i) => i.tooth_number !== null && !VALID_TEETH.has(i.tooth_number));
     if (badTooth) return toast.error(`La pieza ${badTooth.tooth_number} no es válida (notación FDI).`);
-    if (clean.some((i) => i.quantity < 1 || i.unit_price < 0)) return toast.error('Revisa cantidades y precios.');
+    if (clean.some((i) => !Number.isInteger(i.quantity) || i.quantity < 1 || !(Number(i.unit_price) >= 0)))
+      return toast.error('Revisa cantidades (números enteros) y precios.');
     if (disc < 0 || disc > subtotal) return toast.error('El descuento no puede superar el subtotal.');
     if (treatment && total < paid) return toast.error(`El total no puede ser menor a lo ya pagado (${money(paid, cur)}).`);
 
@@ -135,7 +136,7 @@ export function TreatmentEditorModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => !saving && onClose()}
       size="xl"
       title={treatment ? `Editar presupuesto P-${String(treatment.number).padStart(6, '0')}` : 'Nuevo presupuesto'}
       subtitle="Plan de tratamiento odontológico con detalle por pieza"
@@ -171,6 +172,9 @@ export function TreatmentEditorModal({
                     {d.full_name}
                   </option>
                 ))}
+                {treatment?.doctor && !doctors.some((d) => d.id === treatment.doctor?.id) && (
+                  <option value={treatment.doctor.id}>{treatment.doctor.full_name} (inactivo)</option>
+                )}
               </Select>
             </Field>
             <Field label="Estado">

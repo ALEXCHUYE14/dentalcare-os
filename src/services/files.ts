@@ -19,6 +19,34 @@ export async function listPatientFiles(patientId: string): Promise<PatientFile[]
   );
 }
 
+/** Miniatura guardada junto al original (~15 KB): la galería no descarga las imágenes completas. */
+const thumbPath = (storagePath: string) => `${storagePath.replace(/\.[^./]+$/, '')}.thumb.jpg`;
+
+/** URLs de las miniaturas por id de archivo; los que no tienen simplemente no aparecen. */
+export async function getThumbUrls(files: PatientFile[]): Promise<Record<string, string>> {
+  const images = files.filter((f) => f.mime_type?.startsWith('image/'));
+  if (!images.length) return {};
+  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(images.map((f) => thumbPath(f.storage_path)), 3600);
+  const byPath = new Map((data ?? []).filter((d) => !d.error && d.signedUrl).map((d) => [d.path, d.signedUrl]));
+  const out: Record<string, string> = {};
+  for (const f of images) {
+    const url = byPath.get(thumbPath(f.storage_path));
+    if (url) out[f.id] = url;
+  }
+  return out;
+}
+
+export async function updatePatientFile(id: string, patch: { category: FileCategory; description: string | null }): Promise<PatientFile> {
+  return unwrap<PatientFile>(
+    await supabase
+      .from('patient_files')
+      .update({ category: patch.category, description: patch.description?.trim() || null })
+      .eq('id', id)
+      .select()
+      .single(),
+  );
+}
+
 export async function uploadPatientFile(
   patientId: string,
   original: File,
@@ -38,6 +66,14 @@ export async function uploadPatientFile(
     .upload(path, file, { contentType: file.type, cacheControl: '31536000', upsert: false });
   if (upErr) throw toAppError(upErr);
 
+  // La miniatura es opcional: si no se puede generar o subir, el archivo se guarda igual
+  if (file.type.startsWith('image/')) {
+    const thumb = await downscaleImage(file, { maxSide: 320, maxBytes: 40 * 1024, type: 'image/jpeg', quality: 0.75 }).catch(() => null);
+    if (thumb && thumb.size <= 150 * 1024) {
+      await supabase.storage.from(BUCKET).upload(thumbPath(path), thumb, { contentType: thumb.type, cacheControl: '31536000', upsert: false });
+    }
+  }
+
   const { data, error } = await supabase
     .from('patient_files')
     .insert({
@@ -52,7 +88,7 @@ export async function uploadPatientFile(
     .select()
     .single();
   if (error) {
-    await supabase.storage.from(BUCKET).remove([path]); // no dejar binarios huérfanos
+    await supabase.storage.from(BUCKET).remove([path, thumbPath(path)]); // no dejar binarios huérfanos
     throw toAppError(error);
   }
   return data as PatientFile;
@@ -67,7 +103,7 @@ export async function getFileUrl(f: PatientFile, download = false): Promise<stri
 }
 
 export async function deletePatientFile(f: PatientFile): Promise<void> {
-  const { error: rmErr } = await supabase.storage.from(BUCKET).remove([f.storage_path]);
+  const { error: rmErr } = await supabase.storage.from(BUCKET).remove([f.storage_path, thumbPath(f.storage_path)]);
   if (rmErr) throw toAppError(rmErr);
   const { error } = await supabase.from('patient_files').delete().eq('id', f.id);
   if (error) throw toAppError(error);

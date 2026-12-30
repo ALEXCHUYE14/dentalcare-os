@@ -214,7 +214,7 @@ export default function ReportsPage() {
         )}
       </Card>
 
-      {invalid && <ErrorBox message="La fecha final debe ser igual o posterior a la inicial." />}
+      {invalid && <ErrorBox message="Completa ambas fechas; la final debe ser igual o posterior a la inicial." />}
       {error && <ErrorBox message={error} onRetry={() => void reload()} />}
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

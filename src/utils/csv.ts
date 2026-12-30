@@ -4,7 +4,9 @@ type Cell = string | number | null | undefined;
 export function downloadCsv(filename: string, rows: Cell[][]): void {
   const escape = (v: Cell) => {
     if (v === null || v === undefined) return '';
-    const s = typeof v === 'number' ? String(Math.round(v * 100) / 100) : v;
+    let s = typeof v === 'number' ? String(Math.round(v * 100) / 100) : v;
+    // Un texto que empieza por = + - @ se ejecutaría como fórmula al abrirlo en Excel
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s.,]+$/.test(s)) s = `'${s}`;
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = '﻿' + rows.map((r) => r.map(escape).join(';')).join('\r\n');

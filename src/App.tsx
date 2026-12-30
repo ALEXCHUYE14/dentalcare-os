@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { FullScreenLoader, LoadingBlock } from './components/ui/Feedback';
 import { useAuth } from './context/AuthContext';
 import { isSupabaseConfigured } from './lib/supabase';
@@ -27,7 +28,11 @@ function Guard({ roles, children }: { roles: AppRole[]; children: ReactNode }) {
   return can(roles) ? <>{children}</> : <Navigate to="/" replace />;
 }
 
-const page = (el: ReactNode) => <Suspense fallback={<LoadingBlock />}>{el}</Suspense>;
+const page = (key: string, el: ReactNode) => (
+  <ErrorBoundary key={key}>
+    <Suspense fallback={<LoadingBlock />}>{el}</Suspense>
+  </ErrorBoundary>
+);
 
 export default function App() {
   const { session, profile, loading, recovering } = useAuth();
@@ -41,24 +46,26 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={page(<DashboardPage />)} />
-        <Route path="agenda" element={page(<AgendaPage />)} />
-        <Route path="pacientes" element={page(<PatientsPage />)} />
-        <Route path="pacientes/:id" element={page(<PatientDetailPage />)} />
+        <Route index element={page('inicio', <DashboardPage />)} />
+        <Route path="agenda" element={page('agenda', <AgendaPage />)} />
+        <Route path="pacientes" element={page('pacientes', <PatientsPage />)} />
+        <Route path="pacientes/:id" element={page('pacientes/:id', <PatientDetailPage />)} />
         <Route
           path="facturacion"
           element={page(
+            'facturacion',
             <Guard roles={['admin', 'doctor', 'recepcionista']}>
               <BillingPage />
             </Guard>,
           )}
         />
-        <Route path="seguimiento" element={page(<FollowUpPage />)} />
-        <Route path="laboratorio" element={page(<LabPage />)} />
-        <Route path="inventario" element={page(<InventoryPage />)} />
+        <Route path="seguimiento" element={page('seguimiento', <FollowUpPage />)} />
+        <Route path="laboratorio" element={page('laboratorio', <LabPage />)} />
+        <Route path="inventario" element={page('inventario', <InventoryPage />)} />
         <Route
           path="caja"
           element={page(
+            'caja',
             <Guard roles={['admin', 'recepcionista']}>
               <CashPage />
             </Guard>,
@@ -67,12 +74,13 @@ export default function App() {
         <Route
           path="reportes"
           element={page(
+            'reportes',
             <Guard roles={['admin']}>
               <ReportsPage />
             </Guard>,
           )}
         />
-        <Route path="configuracion" element={page(<SettingsPage />)} />
+        <Route path="configuracion" element={page('configuracion', <SettingsPage />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

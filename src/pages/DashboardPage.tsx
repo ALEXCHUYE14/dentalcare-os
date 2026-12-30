@@ -56,7 +56,8 @@ const NEXT_STEP: Partial<Record<AppointmentStatus, { to: AppointmentStatus; labe
 };
 
 export default function DashboardPage() {
-  const { profile } = useAuth();
+  const { profile, can } = useAuth();
+  const canSeeMoney = can(['admin', 'doctor', 'recepcionista']);
   const { config } = useSettings();
   const toast = useToast();
   const cur = config?.currency ?? 'PEN';
@@ -86,7 +87,7 @@ export default function DashboardPage() {
   );
 
   const s = stats.data;
-  const growth = s && s.income_prev_month > 0 ? ((s.income_month - s.income_prev_month) / s.income_prev_month) * 100 : null;
+  const growth = s?.income_prev_month ? (((s.income_month ?? 0) - s.income_prev_month) / s.income_prev_month) * 100 : null;
 
   const chartData = useMemo(() => {
     const rows = series.data ?? [];
@@ -153,23 +154,25 @@ export default function DashboardPage() {
           accent="bg-teal-50 text-teal-600"
           hint={`+${s?.new_patients_month ?? 0} nuevos este mes`}
         />
-        <StatCard
-          label="Ingresos del mes"
-          loading={stats.loading}
-          value={money(s?.income_month ?? 0, cur)}
-          icon={<Wallet />}
-          accent="bg-emerald-50 text-emerald-600"
-          hint={
-            growth === null ? (
-              `Por cobrar: ${money(s?.pending_balance ?? 0, cur)}`
-            ) : (
-              <span className={cn('inline-flex items-center gap-1', growth >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
-                {growth >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-                {Math.abs(growth).toFixed(1)}% vs mes anterior
-              </span>
-            )
-          }
-        />
+        {canSeeMoney && (
+          <StatCard
+            label="Ingresos del mes"
+            loading={stats.loading}
+            value={money(s?.income_month ?? 0, cur)}
+            icon={<Wallet />}
+            accent="bg-emerald-50 text-emerald-600"
+            hint={
+              growth === null ? (
+                `Por cobrar: ${money(s?.pending_balance ?? 0, cur)}`
+              ) : (
+                <span className={cn('inline-flex items-center gap-1', growth >= 0 ? 'text-emerald-600' : 'text-rose-600')}>
+                  {growth >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                  {Math.abs(growth).toFixed(1)}% vs mes anterior
+                </span>
+              )
+            }
+          />
+        )}
         <StatCard
           label="Ocupación de sillones"
           loading={stats.loading}
@@ -186,30 +189,32 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-          <Card>
-            <CardHeader
-              title="Rendimiento financiero"
-              subtitle={period === 'week' ? 'Ingresos por semana (8 semanas)' : 'Ingresos por mes (6 meses)'}
-              action={
-                <Segmented
-                  size="sm"
-                  value={period}
-                  onChange={setPeriod}
-                  options={[
-                    { value: 'week', label: 'Semana' },
-                    { value: 'month', label: 'Mes' },
-                  ]}
-                />
-              }
-            />
-            <div className="p-3 sm:p-4">
-              {series.loading && !series.data ? (
-                <Skeleton className="h-56 w-full" />
-              ) : (
-                <BarChart data={chartData.income} format={(v) => money(v, cur)} axisFormat={(v) => compactNumber(v)} color="#0284C7" />
-              )}
-            </div>
-          </Card>
+          {canSeeMoney && (
+            <Card>
+              <CardHeader
+                title="Rendimiento financiero"
+                subtitle={period === 'week' ? 'Ingresos por semana (8 semanas)' : 'Ingresos por mes (6 meses)'}
+                action={
+                  <Segmented
+                    size="sm"
+                    value={period}
+                    onChange={setPeriod}
+                    options={[
+                      { value: 'week', label: 'Semana' },
+                      { value: 'month', label: 'Mes' },
+                    ]}
+                  />
+                }
+              />
+              <div className="p-3 sm:p-4">
+                {series.loading && !series.data ? (
+                  <Skeleton className="h-56 w-full" />
+                ) : (
+                  <BarChart data={chartData.income} format={(v) => money(v, cur)} axisFormat={(v) => compactNumber(v)} color="#0284C7" />
+                )}
+              </div>
+            </Card>
+          )}
           <Card>
             <CardHeader title="Flujo de pacientes" subtitle="Citas atendidas por periodo" />
             <div className="p-3 sm:p-4">

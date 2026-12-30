@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '../../utils/format';
@@ -9,6 +9,9 @@ const sizes = {
   lg: 'sm:max-w-3xl',
   xl: 'sm:max-w-5xl',
 };
+
+/** Modales abiertos, del más antiguo al más reciente: Escape cierra solo el de encima. */
+const stack: symbol[] = [];
 
 /** Modal: pantalla completa en móvil, centrado en tablet/escritorio. */
 export function Modal({
@@ -30,17 +33,28 @@ export function Modal({
   size?: keyof typeof sizes;
   bodyClassName?: string;
 }) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    const prev = document.body.style.overflow;
+    const id = Symbol('modal');
+    stack.push(id);
     document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || stack[stack.length - 1] !== id) return;
+      e.stopImmediatePropagation(); // que el modal de abajo no reciba la misma pulsación
+      onCloseRef.current();
+    };
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prev;
+      stack.splice(stack.indexOf(id), 1);
+      if (!stack.length) document.body.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

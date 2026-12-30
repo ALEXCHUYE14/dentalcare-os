@@ -68,7 +68,7 @@ export function PaymentModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => !saving && onClose()}
       size="sm"
       title="Registrar abono"
       subtitle={`Saldo pendiente: ${money(balance, cur)}`}

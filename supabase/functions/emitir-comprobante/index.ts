@@ -55,6 +55,7 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/i.test(pagoId)) return falla('Pago inválido')
 
   try {
+    if (usuario.rol === 'asistente') return falla('Tu rol no tiene acceso a la información financiera.', 403)
     if (body.accion === 'consultar') return await consultar(pagoId, apiUrl, apiKey)
     if (body.accion === 'anular') return await anular(pagoId, body, usuario, apiUrl, apiKey)
     if (!['admin', 'recepcionista'].includes(usuario.rol)) return falla('Solo administración o recepción pueden emitir comprobantes.', 403)

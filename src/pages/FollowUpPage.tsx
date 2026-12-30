@@ -14,7 +14,7 @@ import { listAppointments, setAppointmentStatus } from '../services/appointments
 import { getDebtors, getRecallPatients, getUpcomingBirthdays } from '../services/followups';
 import type { PatientRef } from '../types';
 import { APPT_STATUS } from '../utils/constants';
-import { addDays, capitalize, fmtDate, fmtTime, fullName, money, startOfDay, waLink } from '../utils/format';
+import { addDays, capitalize, fmtDate, fmtTime, fullName, money, startOfDay, toISODate, waLink } from '../utils/format';
 
 type Tab = 'recordatorios' | 'cobranza' | 'controles' | 'cumpleanos';
 
@@ -187,7 +187,7 @@ function CollectionsTab() {
   const { data, loading, error, reload } = useAsync(getDebtors, []);
   const rows = data ?? [];
   const total = rows.reduce((s, d) => s + d.balance, 0);
-  const month = new Date().toISOString().slice(0, 7);
+  const month = toISODate(new Date()).slice(0, 7);
   const payHint = config?.payment_qr_label ? ` Puede abonar por ${config.payment_qr_label} o en su próxima visita.` : ' Puede abonar en su próxima visita.';
 
   return (

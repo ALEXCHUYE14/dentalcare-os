@@ -5,6 +5,7 @@ import type {
   Procedure,
   Treatment,
   TreatmentHeaderInput,
+  TreatmentHistoryItem,
   TreatmentItem,
   TreatmentStatus,
 } from '../types';
@@ -51,53 +52,35 @@ export async function getTreatment(id: string): Promise<Treatment> {
   );
 }
 
-/** Crea o actualiza el presupuesto y sincroniza sus ítems. Devuelve el id. */
+/** Crea o actualiza el presupuesto con sus ítems en una sola transacción: o se guarda todo o nada. */
 export async function saveTreatment(header: TreatmentHeaderInput, items: TreatmentItem[], id?: string): Promise<string> {
-  let tid = id;
-  if (tid) {
-    unwrap(await supabase.from('treatments').update(header).eq('id', tid).select('id').single());
-  } else {
-    tid = unwrap<{ id: string }>(await supabase.from('treatments').insert(header).select('id').single()).id;
-  }
-
-  const keepIds = items.filter((i) => i.id).map((i) => i.id as string);
-  let del = supabase.from('treatment_items').delete().eq('treatment_id', tid);
-  if (keepIds.length) del = del.not('id', 'in', `(${keepIds.join(',')})`);
-  const { error: delErr } = await del;
-  if (delErr) throw toAppError(delErr);
-
-  const rows = items.map((it, idx) => ({
-    id: it.id,
-    treatment_id: tid as string,
-    tooth_number: it.tooth_number,
-    description: it.description.trim(),
-    quantity: it.quantity,
-    unit_price: it.unit_price,
-    done: it.done,
-    sort_order: idx,
-  }));
-  const existing = rows.filter((r) => r.id);
-  const fresh = rows.filter((r) => !r.id).map(({ id: _id, ...r }) => r);
-
-  if (existing.length) {
-    const { error } = await supabase.from('treatment_items').upsert(existing);
-    if (error) throw toAppError(error);
-  }
-  if (fresh.length) {
-    const { error } = await supabase.from('treatment_items').insert(fresh);
-    if (error) throw toAppError(error);
-  }
-  return tid as string;
+  return unwrap<string>(
+    await supabase.rpc('save_treatment', {
+      p_header: header,
+      p_items: items.map((i) => ({
+        id: i.id ?? null,
+        tooth_number: i.tooth_number,
+        description: i.description.trim(),
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+      })),
+      p_id: id ?? null,
+    }),
+  );
 }
 
 export async function setTreatmentStatus(id: string, status: TreatmentStatus): Promise<void> {
-  const { error } = await supabase.from('treatments').update({ status }).eq('id', id);
-  if (error) throw toAppError(error);
+  // .single(): si los permisos impiden el cambio no hay fila y se informa, en vez de fallar en silencio
+  unwrap(await supabase.from('treatments').update({ status }).eq('id', id).select('id').single());
 }
 
 export async function toggleItemDone(itemId: string, done: boolean): Promise<void> {
-  const { error } = await supabase.from('treatment_items').update({ done }).eq('id', itemId);
-  if (error) throw toAppError(error);
+  unwrap(await supabase.from('treatment_items').update({ done }).eq('id', itemId).select('id').single());
+}
+
+/** Procedimientos realizados y pendientes de todos los planes del paciente. */
+export async function getTreatmentHistory(patientId: string): Promise<TreatmentHistoryItem[]> {
+  return unwrap<TreatmentHistoryItem[]>(await supabase.rpc('get_treatment_history', { p_patient: patientId }));
 }
 
 export interface PaymentInput {
@@ -125,14 +108,23 @@ export async function deletePayment(id: string): Promise<void> {
 }
 
 export async function listPayments({ from, to, method }: { from: Date; to: Date; method?: PaymentMethod | '' }) {
-  let q = supabase
-    .from('payments')
-    .select('*, patient:patients(id,first_name,last_name), treatment:treatments(id,number,title)')
-    .gte('paid_at', from.toISOString())
-    .lt('paid_at', to.toISOString())
-    .order('paid_at', { ascending: false });
-  if (method) q = q.eq('method', method);
-  return unwrap<Payment[]>(await q);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) throw new Error('Indica las fechas “Desde” y “Hasta”.');
+  // La API entrega como máximo 1000 filas por petición: sin paginar, los totales saldrían incompletos
+  const PAGE = 1000;
+  const all: Payment[] = [];
+  for (;;) {
+    let q = supabase
+      .from('payments')
+      .select('*, patient:patients(id,first_name,last_name), treatment:treatments(id,number,title)')
+      .gte('paid_at', from.toISOString())
+      .lt('paid_at', to.toISOString())
+      .order('paid_at', { ascending: false })
+      .order('number', { ascending: false });
+    if (method) q = q.eq('method', method);
+    const rows = unwrap<Payment[]>(await q.range(all.length, all.length + PAGE - 1));
+    all.push(...rows);
+    if (rows.length < PAGE) return all;
+  }
 }
 
 // ----- Catálogo de procedimientos -----

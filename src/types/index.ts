@@ -170,7 +170,27 @@ export interface TreatmentItem {
   unit_price: number;
   line_total?: number;
   done: boolean;
+  /** Los pone la base al marcar el procedimiento como realizado. */
+  done_at?: string | null;
+  done_by?: string | null;
   sort_order: number;
+}
+
+/** Procedimiento de cualquier plan del paciente, sin importes. */
+export interface TreatmentHistoryItem {
+  item_id: string;
+  description: string;
+  tooth_number: number | null;
+  quantity: number;
+  done: boolean;
+  done_at: string | null;
+  recorded_by: string | null;
+  plan_id: string;
+  plan_number: number;
+  plan_title: string;
+  plan_status: TreatmentStatus;
+  plan_date: string;
+  doctor: string | null;
 }
 
 export interface Payment {
@@ -226,9 +246,10 @@ export interface DashboardStats {
   attended_today: number;
   active_patients: number;
   new_patients_month: number;
-  income_month: number;
-  income_prev_month: number;
-  pending_balance: number;
+  /** null si el rol no accede a información financiera */
+  income_month: number | null;
+  income_prev_month: number | null;
+  pending_balance: number | null;
   occupancy_rate: number;
 }
 

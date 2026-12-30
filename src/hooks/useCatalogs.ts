@@ -26,10 +26,18 @@ async function fetchCatalogs(): Promise<Catalogs> {
 }
 
 export async function invalidateCatalogs() {
-  inflight = fetchCatalogs();
-  cache = await inflight;
-  inflight = null;
-  listeners.forEach((l) => l(cache as Catalogs));
+  const request = fetchCatalogs();
+  inflight = request;
+  try {
+    const next = await request;
+    if (inflight !== request) return; // hubo una recarga posterior: manda la más reciente
+    cache = next;
+    listeners.forEach((l) => l(next));
+  } catch {
+    cache = null; // se volverá a pedir en la próxima pantalla que lo necesite
+  } finally {
+    if (inflight === request) inflight = null;
+  }
 }
 
 /** Catálogos compartidos (personal, doctores, sillones, procedimientos) con caché en memoria. */

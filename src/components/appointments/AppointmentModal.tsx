@@ -213,6 +213,9 @@ export function AppointmentModal({
                     {d.full_name}
                   </option>
                 ))}
+                {appointment?.doctor && !doctors.some((d) => d.id === appointment.doctor?.id) && (
+                  <option value={appointment.doctor.id}>{appointment.doctor.full_name} (inactivo)</option>
+                )}
               </Select>
             </Field>
             <Field label="Sillón / Box">
@@ -223,6 +226,9 @@ export function AppointmentModal({
                     {c.name}
                   </option>
                 ))}
+                {appointment?.chair && !chairs.some((c) => c.id === appointment.chair?.id) && (
+                  <option value={appointment.chair.id}>{appointment.chair.name} (inactivo)</option>
+                )}
               </Select>
             </Field>
             <Field label="Tratamiento">

@@ -5,6 +5,7 @@ import {
   Briefcase,
   CalendarDays,
   CalendarPlus,
+  ClipboardCheck,
   ClipboardList,
   Droplet,
   FileText,
@@ -31,6 +32,7 @@ import { PatientDocuments } from '../components/documents/PatientDocuments';
 import { Odontogram } from '../components/odontogram/Odontogram';
 import { MedicalAlerts } from '../components/patients/MedicalAlerts';
 import { PatientFiles } from '../components/patients/PatientFiles';
+import { TreatmentHistory } from '../components/patients/TreatmentHistory';
 import { PatientFormModal } from '../components/patients/PatientFormModal';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog, EmptyState, ErrorBox, LoadingBlock } from '../components/ui/Feedback';
@@ -48,7 +50,7 @@ import type { Appointment, Patient } from '../types';
 import { APPT_STATUS, TREATMENT_STATUS } from '../utils/constants';
 import { ageFrom, docNumber, fmtDate, fmtDateTime, fmtTime, fullName, money, waLink } from '../utils/format';
 
-type Tab = 'resumen' | 'odontograma' | 'historial' | 'documentos' | 'archivos' | 'presupuestos' | 'citas';
+type Tab = 'resumen' | 'odontograma' | 'historial' | 'tratamientos' | 'documentos' | 'archivos' | 'presupuestos' | 'citas';
 
 function Summary({ p }: { p: Patient }) {
   const sexLabel = p.sex === 'F' ? 'Femenino' : p.sex === 'M' ? 'Masculino' : p.sex === 'O' ? 'Otro' : null;
@@ -214,7 +216,7 @@ function PatientTreatments({ patient }: { patient: Patient }) {
   const [newOpen, setNewOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const rows = data?.rows ?? [];
-  const pending = rows.filter((r) => r.status !== 'anulado').reduce((s, r) => s + Number(r.balance), 0);
+  const pending = rows.filter((r) => ['aprobado', 'en_curso', 'completado'].includes(r.status)).reduce((s, r) => s + Number(r.balance), 0);
 
   if (!canView) {
     return <EmptyState icon={<Wallet />} title="Acceso restringido" description="Tu rol no tiene acceso a la información financiera." />;
@@ -224,7 +226,7 @@ function PatientTreatments({ patient }: { patient: Patient }) {
     <Card>
       <CardHeader
         title="Presupuestos y planes"
-        subtitle={`Saldo pendiente del paciente: ${money(pending, cur)}`}
+        subtitle={`Saldo pendiente de planes aprobados: ${money(pending, cur)}`}
         icon={<Wallet />}
         action={
           <Button size="sm" icon={<Plus />} onClick={() => setNewOpen(true)}>
@@ -279,7 +281,7 @@ function PatientAppointments({ patient }: { patient: Patient }) {
         subtitle={`${rows.filter((a) => new Date(a.starts_at).getTime() >= now && a.status !== 'cancelada').length} próximas`}
         icon={<CalendarDays />}
         action={
-          <Button size="sm" icon={<CalendarPlus />} onClick={() => setModal({ appt: null })}>
+          <Button size="sm" icon={<CalendarPlus />} disabled={!patient.active} title={patient.active ? undefined : 'Reactiva al paciente para agendar'} onClick={() => setModal({ appt: null })}>
             Agendar
           </Button>
         }
@@ -326,8 +328,13 @@ function PatientAppointments({ patient }: { patient: Patient }) {
   );
 }
 
+/** Al pasar de un paciente a otro se reinicia todo: nunca se mezclan datos de dos expedientes. */
 export default function PatientDetailPage() {
   const { id = '' } = useParams();
+  return <PatientDetail key={id} id={id} />;
+}
+
+function PatientDetail({ id }: { id: string }) {
   const toast = useToast();
   const { can } = useAuth();
   const { data: p, loading, error, reload, setData } = useAsync(() => getPatient(id), [id]);
@@ -424,8 +431,9 @@ export default function PatientDetailPage() {
           { id: 'resumen', label: 'Ficha', icon: <User /> },
           { id: 'odontograma', label: 'Odontograma', icon: <Smile /> },
           { id: 'historial', label: 'Historial clínico', icon: <History /> },
+          { id: 'tratamientos', label: 'Tratamientos', icon: <ClipboardCheck /> },
           { id: 'documentos', label: 'Recetas y documentos', icon: <FileText /> },
-          { id: 'archivos', label: 'Radiografías', icon: <FolderOpen /> },
+          { id: 'archivos', label: 'Radiografías y fotos', icon: <FolderOpen /> },
           { id: 'presupuestos', label: 'Presupuestos', icon: <Wallet /> },
           { id: 'citas', label: 'Citas', icon: <CalendarDays /> },
         ]}
@@ -435,6 +443,7 @@ export default function PatientDetailPage() {
         {tab === 'resumen' && <Summary p={p} />}
         {tab === 'odontograma' && <Odontogram patientId={p.id} canEdit={can(['admin', 'doctor'])} />}
         {tab === 'historial' && <ClinicalHistory patientId={p.id} />}
+        {tab === 'tratamientos' && <TreatmentHistory patientId={p.id} />}
         {tab === 'documentos' && <PatientDocuments patient={p} />}
         {tab === 'archivos' && <PatientFiles patientId={p.id} />}
         {tab === 'presupuestos' && <PatientTreatments patient={p} />}

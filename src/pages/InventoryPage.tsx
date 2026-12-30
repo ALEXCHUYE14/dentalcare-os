@@ -55,9 +55,17 @@ function ItemModal({ open, item, onClose, onSaved }: { open: boolean; item: Inve
         item?.id,
       );
       if (!item && initial > 0) {
-        const m = await addMovement(saved.id, 'entrada', initial, 'Stock inicial');
-        const stock = m.stock_after ?? initial;
-        saved = { ...saved, stock, low_stock: stock <= saved.min_stock };
+        try {
+          const m = await addMovement(saved.id, 'entrada', initial, 'Stock inicial');
+          const stock = m.stock_after ?? initial;
+          saved = { ...saved, stock, low_stock: stock <= saved.min_stock };
+        } catch (e) {
+          // El material ya existe: repetir el alta daría "duplicado"
+          toast.error(`El material se creó, pero sin su stock inicial (${errorMessage(e)}). Regístralo como entrada.`);
+          onSaved(saved);
+          onClose();
+          return;
+        }
       }
       toast.success(item ? 'Material actualizado' : 'Material creado');
       onSaved(saved);
