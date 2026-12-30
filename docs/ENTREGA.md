@@ -46,12 +46,12 @@ Lista para el traspaso de DentalCare OS. El objetivo es que la clínica sea **du
 | Vercel | Publicación de la web | Transferir el proyecto a la cuenta de la clínica |
 | GitHub | Código fuente | Transferir el repositorio; volver a conectarlo en Vercel |
 | Dominio | Dirección web, si tiene una propia | Registrado a nombre de la clínica |
-| OpenAI | Dictado por voz (opcional, de pago por uso) | Clave de la cuenta de la clínica en los secretos de Supabase |
+| Groq (u OpenAI) | Dictado por voz (opcional). Groq tiene plan gratuito con límites; OpenAI es de pago por uso | Clave de la cuenta de la clínica en los secretos de Supabase |
 
 ### Después del traspaso, cambiar las claves
 - [ ] Contraseña de la base de datos
 - [ ] Clave secreta de Supabase
-- [ ] Clave de OpenAI
+- [ ] Clave de Groq u OpenAI
 - [ ] Verificación en dos pasos en todas las cuentas
 
 Las contraseñas se entregan en persona o con un gestor de contraseñas, nunca dentro del código ni por chat.
@@ -65,7 +65,7 @@ Las contraseñas se entregan en persona o con un gestor de contraseñas, nunca d
 ## 6. Qué depende de terceros
 
 - **Facturación electrónica SUNAT:** este código incluye la conexión, pero emite a través de **MAFC Facturación**, un sistema aparte que no forma parte de este repositorio. Está desactivada; sin ella el sistema funciona igual, con recibos internos.
-- **Dictado por voz:** necesita una cuenta de OpenAI con crédito.
+- **Dictado por voz:** necesita una cuenta de Groq (plan gratuito con límites, que puede cambiar) o de OpenAI con crédito. El audio se procesa en ese servicio externo: inclúyelo en el consentimiento del paciente.
 - **Supabase y Vercel:** sus planes gratuitos tienen límites y condiciones de uso. Revisa si corresponde un plan de pago para uso comercial.
 
 ## 7. Conformidad

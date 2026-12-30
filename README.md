@@ -55,17 +55,21 @@ No hace falta configurar secretos: `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` 
 Una vez desplegada, en **Configuración → Usuarios y roles → Nuevo usuario** el administrador crea la cuenta con correo, contraseña temporal y rol; la cuenta queda activa al instante. Si todo el personal se da de alta así, desactiva el autorregistro en *Authentication → Sign In / Providers → Allow new users to sign up*.
 
 ### 1.2 Dictado por voz del odontograma (Edge Function `dictado-odontograma`)
-El doctor pulsa **Dictar** en el odontograma, revisa los hallazgos detectados y confirma. La función transcribe e interpreta con OpenAI; no escribe en la base de datos. Solo la usan los roles `admin` y `doctor`.
+El doctor pulsa **Dictar** en el odontograma, revisa los hallazgos detectados y confirma. La función transcribe e interpreta con Groq (plan gratuito) o con OpenAI (de pago); no escribe en la base de datos. Solo la usan los roles `admin` y `doctor`.
 
-1. Crea una clave en <https://platform.openai.com/api-keys>, con saldo y un límite de gasto mensual.
-2. Guárdala como secreto en Supabase (**nunca** en `.env` ni en Vercel con prefijo `VITE_`): *Edge Functions → Secrets → `OPENAI_API_KEY`*.
+1. Crea una clave en <https://console.groq.com/keys> y activa **Zero Data Retention** en *Settings → Data Controls*.
+2. Guárdala como secreto en Supabase (**nunca** en `.env` ni en Vercel con prefijo `VITE_`): *Edge Functions → Secrets → `GROQ_API_KEY`*.
 3. Despliega:
 ```bash
 npx supabase functions deploy dictado-odontograma --no-verify-jwt
 ```
-Opcionales: `OPENAI_MODELO_AUDIO` (por defecto `gpt-transcribe`) y `OPENAI_MODELO_TEXTO` (por defecto `gpt-6.1-terra`).
+**Para usar OpenAI:** guarda `OPENAI_API_KEY` y borra `GROQ_API_KEY`. Si están las dos, se usa Groq; el sistema nunca cambia de proveedor por su cuenta.
 
-El micrófono requiere `https` (o `localhost`). El audio no se guarda en el sistema; se envía a OpenAI, así que conviene incluirlo en el consentimiento informado del paciente.
+Opcionales: `GROQ_MODELO_AUDIO` (por defecto `whisper-large-v3`), `GROQ_MODELO_TEXTO` (`openai/gpt-oss-120b`), `OPENAI_MODELO_AUDIO` (`gpt-transcribe`) y `OPENAI_MODELO_TEXTO` (`gpt-6.1-terra`).
+
+El plan gratuito de Groq tiene límites diarios y por minuto, y puede cambiar. Los de tu cuenta están en <https://console.groq.com/settings/limits>.
+
+El micrófono requiere `https` (o `localhost`). El audio no se guarda en el sistema; se envía al proveedor de IA configurado, así que conviene incluirlo en el consentimiento informado del paciente.
 
 ### 2. Local
 ```bash

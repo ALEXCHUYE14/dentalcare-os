@@ -102,7 +102,7 @@ Todo está en **Configuración**.
 | El ticket sale pequeño o borroso | Elige **Ticket 80 mm** y escala al 100 % |
 | No deja agendar | El sillón o el doctor ya están ocupados en ese horario |
 | No deja registrar un pago | El monto supera el saldo o el presupuesto está anulado |
-| El dictado por voz no responde | Falta crédito o clave válida en la cuenta de OpenAI |
+| El dictado por voz no responde | Se alcanzó el límite gratuito (espera un minuto o hasta el día siguiente) o la clave del servicio no es válida |
 
 ## 6. Cuidado de los datos
 

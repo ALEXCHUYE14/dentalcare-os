@@ -139,3 +139,25 @@ export function leerRespuesta(res: unknown): unknown {
     return null;
   }
 }
+
+/** Extrae el JSON de una respuesta de Chat Completions; null si se negó o quedó cortada. */
+export function leerRespuestaChat(res: unknown): unknown {
+  const c = (res as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] })?.choices?.[0];
+  if (c?.finish_reason !== 'stop' || typeof c.message?.content !== 'string') return null;
+  try {
+    return JSON.parse(c.message.content);
+  } catch {
+    return null;
+  }
+}
+
+/** Ante un silencio, Whisper inventa frases: se descartan los tramos que él mismo marca como "sin voz" y dudosos. */
+export function textoConVoz(res: unknown): string {
+  const r = res as { text?: unknown; segments?: { text?: unknown; no_speech_prob?: number; avg_logprob?: number }[] };
+  if (!Array.isArray(r?.segments)) return typeof r?.text === 'string' ? r.text.trim() : '';
+  return r.segments
+    .filter((s) => !((s.no_speech_prob ?? 0) > 0.6 && (s.avg_logprob ?? 0) < -1))
+    .map((s) => (typeof s.text === 'string' ? s.text.trim() : ''))
+    .filter(Boolean)
+    .join(' ');
+}

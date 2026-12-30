@@ -178,7 +178,7 @@ export function VoiceDictation({
               </p>
             )}
             <p className="max-w-md text-xs text-slate-500">
-              El audio se envía a OpenAI para procesarlo y este sistema no lo guarda. No menciones el nombre ni datos del paciente.
+              El audio se envía a un servicio externo de inteligencia artificial para procesarlo y este sistema no lo guarda. No menciones el nombre ni datos del paciente.
             </p>
           </div>
         )}
