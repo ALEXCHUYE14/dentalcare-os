@@ -46,7 +46,7 @@ Si la olvidaste, usa **¿Olvidaste tu contraseña?** o pide al administrador que
 | Pestaña | Para qué sirve |
 |---|---|
 | Ficha | Datos personales y antecedentes médicos |
-| Odontograma | Estado de cada pieza y superficie |
+| Odontograma | Estado de cada pieza y superficie. Cada diente se ve de frente (corona, raíces y encía) y desde arriba. Para marcar una superficie, elige la herramienta y toca su zona en la vista de arriba; tocar la corona de frente marca la cara vestibular |
 | Historial clínico | Evolución de cada sesión, con **Registrar evolución** |
 | Tratamientos | Lo realizado y lo pendiente, con fecha y quién lo registró |
 | Recetas y documentos | Recetas, consentimientos, indicaciones, constancias y referencias |

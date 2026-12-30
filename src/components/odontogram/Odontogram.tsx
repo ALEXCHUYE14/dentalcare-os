@@ -26,7 +26,7 @@ import { Button } from '../ui/Button';
 import { ErrorBox, LoadingBlock } from '../ui/Feedback';
 import { Field, Select, Textarea } from '../ui/Field';
 import { Badge, Card, CardHeader, Segmented } from '../ui/Primitives';
-import { ToothSvg } from './ToothSvg';
+import { ToothDefs, ToothSvg } from './ToothSvg';
 import { VoiceDictation } from './VoiceDictation';
 
 type Dentition = 'permanente' | 'temporal' | 'mixta';
@@ -259,6 +259,7 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
         <Card className="self-start overflow-hidden">
           <div className="overflow-x-auto px-3 py-6 sm:px-6 sm:py-8">
             <div className="mx-auto w-max space-y-4">
+              <ToothDefs />
               {rows.map((row, i) => (
                 <Fragment key={i}>
                   {i > 0 && rows[i - 1].upper && !row.upper && (
