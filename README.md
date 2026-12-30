@@ -47,6 +47,19 @@ No hace falta configurar secretos: `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` 
 
 Una vez desplegada, en **Configuración → Usuarios y roles → Nuevo usuario** el administrador crea la cuenta con correo, contraseña temporal y rol; la cuenta queda activa al instante. Si todo el personal se da de alta así, desactiva el autorregistro en *Authentication → Sign In / Providers → Allow new users to sign up*.
 
+### 1.2 Dictado por voz del odontograma (Edge Function `dictado-odontograma`)
+El doctor pulsa **Dictar** en el odontograma, revisa los hallazgos detectados y confirma. La función transcribe e interpreta con OpenAI; no escribe en la base de datos. Solo la usan los roles `admin` y `doctor`.
+
+1. Crea una clave en <https://platform.openai.com/api-keys>, con saldo y un límite de gasto mensual.
+2. Guárdala como secreto en Supabase (**nunca** en `.env` ni en Vercel con prefijo `VITE_`): *Edge Functions → Secrets → `OPENAI_API_KEY`*.
+3. Despliega:
+```bash
+npx supabase functions deploy dictado-odontograma --no-verify-jwt
+```
+Opcionales: `OPENAI_MODELO_AUDIO` (por defecto `gpt-transcribe`) y `OPENAI_MODELO_TEXTO` (por defecto `gpt-6.1-terra`).
+
+El micrófono requiere `https` (o `localhost`). El audio no se guarda en el sistema; se envía a OpenAI, así que conviene incluirlo en el consentimiento informado del paciente.
+
 ### 2. Local
 ```bash
 cp .env.example .env      # completa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY
@@ -71,7 +84,7 @@ npm run dev
 ```
 supabase/schema.sql        Tablas, enums, triggers, RPC, RLS, storage y realtime
 supabase/migrations/       Cambios incrementales (002: documentos clínicos, archivos, N° COP, índices)
-supabase/functions/        Edge Function admin-users (alta de personal, contraseñas)
+supabase/functions/        Edge Functions: admin-users, emitir-comprobante, dictado-odontograma (voz a hallazgos)
 src/
   components/
     ui/                    Button, Field/Input/Select/TagInput/Switch, Modal, Primitives, Feedback, Charts (SVG propio)

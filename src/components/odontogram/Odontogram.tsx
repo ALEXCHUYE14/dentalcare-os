@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Eraser, MousePointer2, Save } from 'lucide-react';
+import { Eraser, Mic, MousePointer2, Save } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useAsync } from '../../hooks/useAsync';
 import { useRealtime } from '../../hooks/useRealtime';
 import { errorMessage } from '../../lib/supabase';
-import { clearTooth, getOdontogram, saveTooth } from '../../services/odontogram';
+import { clearTooth, getOdontogram, saveTeeth, saveTooth } from '../../services/odontogram';
 import type { OdontogramRecord, Surface, SurfaceMap, ToothCondition, ToothStatus } from '../../types';
+import type { DictationPlan } from '../../utils/dictation';
 import { cn } from '../../utils/format';
 import {
   CONDITIONS,
@@ -16,7 +17,9 @@ import {
   SURFACE_LABELS,
   TOOL_ORDER,
   TOOTH_STATUS,
+  blankTooth,
   isDeciduous,
+  isEmptyRecord,
   toothName,
 } from '../../utils/teeth';
 import { Button } from '../ui/Button';
@@ -24,20 +27,9 @@ import { ErrorBox, LoadingBlock } from '../ui/Feedback';
 import { Field, Select, Textarea } from '../ui/Field';
 import { Badge, Card, CardHeader, Segmented } from '../ui/Primitives';
 import { ToothSvg } from './ToothSvg';
+import { VoiceDictation } from './VoiceDictation';
 
 type Dentition = 'permanente' | 'temporal' | 'mixta';
-
-const blank = (patientId: string, n: number): OdontogramRecord => ({
-  patient_id: patientId,
-  tooth_number: n,
-  condition: 'sano',
-  status: 'sano',
-  surfaces: {},
-  notes: null,
-});
-
-const isEmptyRecord = (r: OdontogramRecord) =>
-  r.condition === 'sano' && Object.keys(r.surfaces ?? {}).length === 0 && !r.notes?.trim();
 
 export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit: boolean }) {
   const toast = useToast();
@@ -65,6 +57,7 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
   const [tool, setTool] = useState<ToothCondition | null>(null);
   const [applyStatus, setApplyStatus] = useState<ToothStatus>('en_tratamiento');
   const [selected, setSelected] = useState<number | null>(null);
+  const [dictating, setDictating] = useState(false);
 
   // Si el paciente solo tiene registros temporales, mostrar esa dentición al cargar
   useEffect(() => {
@@ -96,13 +89,31 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
     }
   };
 
+  /** Guarda lo confirmado en el dictado. Si falla, el modal muestra el error y sigue abierto. */
+  const applyDictation = async ({ upserts, resets }: DictationPlan) => {
+    let saved: OdontogramRecord[];
+    try {
+      saved = await saveTeeth(patientId, upserts, resets);
+    } catch (e) {
+      // Sin reload(): si tampoco hay conexión, su error desmontaría el modal y se perdería lo revisado
+      void getOdontogram(patientId).then(setData, () => undefined);
+      throw e;
+    }
+    const touched = new Set([...resets, ...saved.map((r) => r.tooth_number)]);
+    setData((cur) => [...(cur ?? []).filter((r) => !touched.has(r.tooth_number)), ...saved]);
+    // Que ninguna pieza dictada quede fuera de la vista actual
+    if (dentition !== 'mixta' && [...touched].some((n) => isDeciduous(n) !== (dentition === 'temporal'))) setDentition('mixta');
+    setDictating(false);
+    toast.success(`Odontograma actualizado: ${touched.size} pieza(s)`);
+  };
+
   const statusFor = (condition: ToothCondition, surfaces: SurfaceMap): ToothStatus =>
     condition === 'sano' && Object.keys(surfaces).length === 0 ? 'sano' : applyStatus;
 
   const applyToTooth = (n: number) => {
     setSelected(n);
     if (!canEdit || !tool) return;
-    const cur = byTooth.get(n) ?? blank(patientId, n);
+    const cur = byTooth.get(n) ?? blankTooth(patientId, n);
     if (tool === 'sano') {
       void persist(n, null);
       return;
@@ -120,7 +131,7 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
       applyToTooth(n);
       return;
     }
-    const cur = byTooth.get(n) ?? blank(patientId, n);
+    const cur = byTooth.get(n) ?? blankTooth(patientId, n);
     if (cur.condition === 'ausente') {
       toast.info('La pieza está marcada como ausente.');
       return;
@@ -132,7 +143,7 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
   };
 
   // ----- Panel de edición -----
-  const selectedRec = selected ? byTooth.get(selected) ?? blank(patientId, selected) : null;
+  const selectedRec = selected ? byTooth.get(selected) ?? blankTooth(patientId, selected) : null;
   const [draft, setDraft] = useState<OdontogramRecord | null>(null);
   useEffect(() => {
     setDraft(selectedRec ? { ...selectedRec, surfaces: { ...selectedRec.surfaces } } : null);
@@ -160,6 +171,15 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
 
   return (
     <div className="space-y-4">
+      {dictating && canEdit && (
+        <VoiceDictation
+          patientId={patientId}
+          records={records}
+          defaultStatus={applyStatus}
+          onApply={applyDictation}
+          onClose={() => setDictating(false)}
+        />
+      )}
       {/* Barra de herramientas */}
       <Card className="p-3 sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -174,7 +194,10 @@ export function Odontogram({ patientId, canEdit }: { patientId: string; canEdit:
             ]}
           />
           {canEdit && (
-            <div className="flex items-center gap-2 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <Button size="sm" icon={<Mic />} onClick={() => setDictating(true)}>
+                Dictar
+              </Button>
               <span>Aplicar como:</span>
               <Segmented
                 size="sm"

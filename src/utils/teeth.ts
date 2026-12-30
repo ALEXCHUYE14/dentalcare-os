@@ -1,4 +1,4 @@
-import type { Surface, ToothCondition, ToothStatus } from '../types';
+import type { OdontogramRecord, Surface, ToothCondition, ToothStatus } from '../types';
 
 // Notación FDI, ordenada como se ve el odontograma (derecha del paciente a la izquierda del observador)
 export const PERMANENT_UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28];
@@ -45,6 +45,18 @@ export const SURFACE_LABELS: Record<Surface, string> = {
   V: 'Vestibular',
   L: 'Lingual / Palatino',
 };
+
+export const blankTooth = (patientId: string, n: number): OdontogramRecord => ({
+  patient_id: patientId,
+  tooth_number: n,
+  condition: 'sano',
+  status: 'sano',
+  surfaces: {},
+  notes: null,
+});
+
+export const isEmptyRecord = (r: OdontogramRecord) =>
+  r.condition === 'sano' && Object.keys(r.surfaces ?? {}).length === 0 && !r.notes?.trim();
 
 export const quadrant = (n: number) => Math.floor(n / 10);
 export const isUpper = (n: number) => [1, 2, 5, 6].includes(quadrant(n));
